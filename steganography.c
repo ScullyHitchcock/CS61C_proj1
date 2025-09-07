@@ -22,12 +22,69 @@
 Color *evaluateOnePixel(Image *image, int row, int col)
 {
 	//YOUR CODE HERE
+	Color *c = malloc(sizeof(Color));
+	if (!c) return NULL;
+	Color pixel = image->image[row][col];
+	uint8_t value = (pixel.B & 1 ? 255 : 0);
+	c->R = value;
+	c->G = value;
+	c->B = value;
+	return c;
 }
 
 //Given an image, creates a new image extracting the LSB of the B channel.
 Image *steganography(Image *image)
 {
 	//YOUR CODE HERE
+
+	// 为 Image *result 分配内存
+	Image *result = malloc(sizeof(Image));
+	if (!result) {
+		return NULL;
+	}
+
+	// 设置 result 的 cols 和 rows 字段
+	result->cols = image->cols;
+	result->rows = image->rows;
+
+	// 为 result->image 指针分配内存
+	result->image = calloc(result->rows, sizeof(Color *));
+	if (!result->image) {
+		freeImage(result);
+		return NULL;
+	};
+
+	for (int r = 0; r < result->rows; r++) {
+		// 为每行分配内存，用于储存 Color 数据
+		result->image[r] = malloc(result->cols * sizeof(Color));
+		if (!result->image[r]) {
+			freeImage(result);
+			return NULL;
+		}
+		for (int c = 0; c < result->cols; c++) {
+			// 分析每列像素，得出黑或白像素点
+			Color *pixel = evaluateOnePixel(image, r, c);
+			if (!pixel) {
+				freeImage(result);
+				return NULL;
+			}
+			// result 复制像素点
+			result->image[r][c] = *pixel;
+			// 释放内存
+			free(pixel);
+		}
+	}
+	return result;
+}
+
+void processCLI(int argc, char **argv, char **filename)
+{
+	if (argc != 2) {
+		printf("usage: %s filename\n",argv[0]);
+		printf("filename is an ASCII PPM file (type P3) with maximum value 255.\n");
+		exit(-1);
+	}
+	*filename = argv[1];
 }
 
 /*
@@ -46,4 +103,19 @@ Make sure to free all memory before returning!
 int main(int argc, char **argv)
 {
 	//YOUR CODE HERE
+	Image *image;
+	char *filename;
+	processCLI(argc,argv,&filename);
+	image = readData(filename);
+	if (!image) {
+		return -1;
+	}
+	Image *result = steganography(image);
+	freeImage(image);
+	if (!result) {
+		return -1;
+	}
+	writeData(result);
+	freeImage(result);
+	return 0;
 }
